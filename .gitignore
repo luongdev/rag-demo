@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+dist/
+build/
+*.egg-info/
+
+# Poetry
+poetry.lock
+
+# Environment
+.env
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# macOS
+.DS_Store
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# HuggingFace cache (models tải về)
+# Nếu muốn cache riêng trong project:
+# models/
+
+# Alembic (không commit migrations tự generate)
+# migrations/versions/*.py  # Comment out để track migrations
+.claude/

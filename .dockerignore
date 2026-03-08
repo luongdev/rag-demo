@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Git
+.git/
+.gitignore
+
+# Environment (KHÔNG bake .env vào image)
+.env
+.env.*
+!.env.example
+
+# Dev/test
+.pytest_cache/
+.coverage
+htmlcov/
+tests/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# macOS
+.DS_Store
+
+# Poetry lock (sẽ generate khi build nếu không có)
+# poetry.lock   <- Bỏ comment nếu muốn dùng lock file
+
+# HuggingFace cache (mount qua volume, không copy vào image)
+models/
+.cache/
+
+# Logs
+*.log
+logs/

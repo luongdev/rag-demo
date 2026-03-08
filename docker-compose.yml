@@ -1,0 +1,82 @@
+# ═══════════════════════════════════════════════════════════════
+#  Codebase RAG — Docker Compose (CPU / Apple Silicon native)
+#
+#  Dùng file này cho:
+#    - Dev local trên Apple Silicon (Ollama chạy native, không Docker)
+#    - Server CPU không có GPU
+#
+#  Cho CUDA, thêm override:
+#    docker compose -f docker-compose.yml -f docker-compose.cuda.yml up
+# ═══════════════════════════════════════════════════════════════
+
+services:
+
+  # ─── PostgreSQL + pgvector ─────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: rag_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: codebase_rag
+      POSTGRES_USER: rag_user
+      POSTGRES_PASSWORD: rag_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag_user -d codebase_rag"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── FastAPI + Embedding Service ───────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rag_app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Database — dùng tên service "postgres" thay vì localhost
+      DATABASE_URL: postgresql+asyncpg://rag_user:rag_pass@postgres:5432/codebase_rag
+      DATABASE_URL_SYNC: postgresql://rag_user:rag_pass@postgres:5432/codebase_rag
+
+      # Ollama — mặc định dùng host machine (cho Mac Metal / native install)
+      # Đổi thành http://ollama:11434 nếu chạy Ollama trong Docker
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3-coder:30b}
+
+      # Embedding: cpu (Docker không có MPS), cuda nếu dùng override CUDA
+      EMBEDDING_DEVICE: ${EMBEDDING_DEVICE:-cpu}
+      EMBEDDING_MODEL_ID: jinaai/jina-embeddings-v2-base-code
+      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-8}
+    volumes:
+      # Cache HuggingFace model (tránh download lại mỗi lần restart)
+      - hf_cache:/cache/huggingface
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ─── Ollama (chỉ dùng khi chạy trên Linux server) ─────────
+  # Trên macOS: tắt service này, chạy "ollama serve" native để có Metal
+  # Trên Linux CPU: bật lên, tự động dùng CPU
+  # Trên Linux CUDA: bật + dùng docker-compose.cuda.yml override
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    profiles:
+      # Chỉ start khi chạy: docker compose --profile with-ollama up
+      - with-ollama
+
+volumes:
+  pgdata:
+  hf_cache:
+  ollama_models:
